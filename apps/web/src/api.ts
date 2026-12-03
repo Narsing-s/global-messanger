@@ -96,7 +96,7 @@ async function loadConversation(id:string) {
 async function listConversations() {
   const sb=await getSupabase(), me=await currentProfile();
   const {data:memberships,error}=await sb.from('gm_conversation_members')
-    .select('conversation_id,user_id,joined_at,last_read_at').eq('user_id',me.id);
+    .select('conversation_id,user_id,joined_at').eq('user_id',me.id);
   if(error)fail(error);
   const ids=[...new Set((memberships||[]).map((x:any)=>x.conversation_id))];
   if(!ids.length)return [];
