@@ -48,7 +48,7 @@ export const messagingApi={
  async contact(conversationId:string,name:string,phone?:string,email?:string){return api.sendMessage(conversationId,'Shared a contact',{type:'contact',metadata:{name,phone,email}});},
  async event(conversationId:string,title:string,startsAt:string,endsAt?:string){return api.sendMessage(conversationId,title,{type:'event',metadata:{startsAt,endsAt}});},
  async bulkForward(messageIds:string[],conversationId:string){const {sb}=await ctx();const {data,error}=await sb.from('gm_messages').select('body,type,metadata').in('id',messageIds);if(error)fail(error);const out=[];for(const m of data||[])out.push(await api.sendMessage(conversationId,m.body,{type:m.type,metadata:{...(m.metadata||{}),forwarded:true}}));return out;},
- async info(messageId:string){const {sb}=await ctx();const {data,error}=await sb.from('gm_messages').select('id,conversation_id,sender_id,created_at,edited_at,deleted_at').eq('id',messageId).single();if(error)fail(error);const {data:reads,error:re}=await sb.from('gm_conversation_members').select('user_id,last_read_at').eq('conversation_id',data.conversation_id);if(re)fail(re);return {...data,readBy:reads||[]};}
+ async info(messageId:string){const {sb}=await ctx();const {data,error}=await sb.from('gm_messages').select('id,conversation_id,sender_id,created_at,edited_at,deleted_at').eq('id',messageId).single();if(error)fail(error);const {data:reads,error:re}=await sb.rpc('gm_message_read_status',{target_message:messageId});if(re)fail(re);return {...data,readBy:reads||[]};}
 };
 async function invokeAi(body:Record<string,unknown>){
  const {sb}=await ctx();const {data,error}=await sb.functions.invoke('gm-ai-assist',{body});

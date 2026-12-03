@@ -78,8 +78,12 @@ async function loadConversation(id:string) {
   const sb=await getSupabase(), me=await currentProfile();
   const {data:c,error}=await sb.from('gm_conversations').select('*').eq('id',id).single();
   if(error)fail(error);
-  const {data:members,error:meErr}=await sb.from('gm_conversation_members').select('user_id,joined_at,last_read_at').eq('conversation_id',id);
+  // Read markers are fetched through the privacy-aware RPC below, never directly from the table.
+  const {data:members,error:meErr}=await sb.from('gm_conversation_members').select('user_id,joined_at').eq('conversation_id',id);
   if(meErr)fail(meErr);
+  const {data:readStatus,error:readError}=await sb.rpc('gm_conversation_read_status',{target_conversations:[id]});
+  if(readError)fail(readError);
+  const readByUser=new Map((readStatus||[]).map((row:any)=>[row.user_id,row.last_read_at]));
   const ids=(members||[]).map((m:any)=>m.user_id);
   const {data:profiles,error:pErr}=await sb.from('gm_profiles').select('id,username,display_name').in('id',ids);
   if(pErr)fail(pErr);
@@ -88,23 +92,26 @@ async function loadConversation(id:string) {
   const byId=new Map(safeProfiles.map((p:any)=>[p.id,p]));
   return {id:c.id,isGroup:c.is_group,title:c.title,createdAt:c.created_at,updatedAt:c.updated_at,
     favorite:!!prefs?.favorite,archived:!!prefs?.archived,
-    members:(members||[]).map((m:any)=>({user:userShape(byId.get(m.user_id)),joinedAt:m.joined_at,lastReadAt:m.last_read_at}))};
+    members:(members||[]).map((m:any)=>({user:userShape(byId.get(m.user_id)),joinedAt:m.joined_at,lastReadAt:readByUser.get(m.user_id)||null}))};
 }
 async function listConversations() {
   const sb=await getSupabase(), me=await currentProfile();
   const {data:memberships,error}=await sb.from('gm_conversation_members')
-    .select('conversation_id,user_id,joined_at,last_read_at').eq('user_id',me.id);
+    .select('conversation_id,user_id,joined_at').eq('user_id',me.id);
   if(error)fail(error);
   const ids=[...new Set((memberships||[]).map((x:any)=>x.conversation_id))];
   if(!ids.length)return [];
   const [conversationResult,allMembersResult,prefsResult]=await Promise.all([
     sb.from('gm_conversations').select('id,is_group,title,created_at,updated_at').in('id',ids).order('updated_at',{ascending:false}),
-    sb.from('gm_conversation_members').select('conversation_id,user_id,joined_at,last_read_at').in('conversation_id',ids),
+    sb.from('gm_conversation_members').select('conversation_id,user_id,joined_at').in('conversation_id',ids),
     sb.from('gm_conversation_preferences').select('conversation_id,favorite,archived').eq('user_id',me.id)
   ]);
   if(conversationResult.error)fail(conversationResult.error);
   if(allMembersResult.error)fail(allMembersResult.error);
   if(prefsResult.error)fail(prefsResult.error);
+  const {data:readStatus,error:readStatusError}=await sb.rpc('gm_conversation_read_status',{target_conversations:ids});
+  if(readStatusError)fail(readStatusError);
+  const readByConversationAndUser=new Map((readStatus||[]).map((row:any)=>[row.conversation_id+'|'+row.user_id,row.last_read_at]));
   const allMembers=allMembersResult.data||[];
   const profileIds=[...new Set(allMembers.map((m:any)=>m.user_id))];
   const {data:profiles,error:profileError}=await sb.from('gm_profiles')
@@ -132,7 +139,7 @@ async function listConversations() {
       favorite:!!prefs.favorite,archived:!!prefs.archived,
       messages:latestByConversation.has(conversation.id)?[messageShape(latestByConversation.get(conversation.id),profileById.get(latestByConversation.get(conversation.id).sender_id))]:[],
       members:(membersByConversation.get(conversation.id)||[]).map((m:any)=>({
-        user:userShape(profileById.get(m.user_id)),joinedAt:m.joined_at,lastReadAt:m.last_read_at
+        user:userShape(profileById.get(m.user_id)),joinedAt:m.joined_at,lastReadAt:readByConversationAndUser.get(conversation.id+'|'+m.user_id)||null
       }))
     };
   });
