@@ -78,6 +78,7 @@ async function loadConversation(id:string) {
   const sb=await getSupabase(), me=await currentProfile();
   const {data:c,error}=await sb.from('gm_conversations').select('*').eq('id',id).single();
   if(error)fail(error);
+  // Read markers are fetched through the privacy-aware RPC below, never directly from the table.
   const {data:members,error:meErr}=await sb.from('gm_conversation_members').select('user_id,joined_at').eq('conversation_id',id);
   if(meErr)fail(meErr);
   const {data:readStatus,error:readError}=await sb.rpc('gm_conversation_read_status',{target_conversations:[id]});
