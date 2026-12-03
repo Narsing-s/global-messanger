@@ -85,7 +85,7 @@ Before implementing each feature:
 - The RPC requires an authenticated Messenger profile and conversation membership, and filters other members' read markers according to their `gm_privacy_settings.read_receipts` value (missing settings retain the existing default of enabled).
 - The message-info API now calls this RPC instead of directly selecting every conversation member's `last_read_at` value.
 - Added a read-only structural/security check at `supabase/tests/gm_privacy_aware_message_read_status.sql`.
-- This migration has been committed to the feature branch only. It has **not** been applied to the shared live Supabase project. Apply only after a disposable/staging database verification or an explicitly reviewed production migration plan.
+- The migration was applied to the connected Supabase project as migration version `20261203190902` after confirming the target objects existed. The RPC's structural/privilege verification passed. The existing counts remain 28 `gm_*` tables, 65 `gm_*` RLS policies and 2 existing Messenger buckets; no existing rows or objects were changed.
 
 ## Baseline limitations
 
