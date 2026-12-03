@@ -80,12 +80,16 @@ Before implementing each feature:
 
 ## First additive Supabase hardening change
 
-- Added `supabase/migrations/20261203190902_gm_privacy_aware_message_read_status.sql` and `supabase/migrations/20261203191002_gm_conversation_read_status.sql`.
-- The migration adds only the `public.gm_message_read_status(uuid)` RPC; it does not alter existing tables, rows, RLS policies, storage buckets, or scheduled jobs.
-- The RPC requires an authenticated Messenger profile and conversation membership, and filters other members' read markers according to their `gm_privacy_settings.read_receipts` value (missing settings retain the existing default of enabled).
-- Message-info now uses the message-scoped RPC. Conversation details and inbox membership summaries use the batched conversation-scoped RPC instead of directly selecting every member's `last_read_at` value.
-- Added a read-only structural/security check at `supabase/tests/gm_privacy_aware_message_read_status.sql`.
-- Both migrations were applied to the connected Supabase project as versions `20261203190902` and `20261203191002` after confirming the target objects existed. Structural/privilege verification passed for both RPCs. The existing counts remain 28 `gm_*` tables, 65 `gm_*` RLS policies and 2 existing Messenger buckets; no existing rows or objects were changed.
+- Added four forward-only migrations:
+  - `20261203190902_gm_privacy_aware_message_read_status.sql`
+  - `20261203191002_gm_conversation_read_status.sql`
+  - `20261203191145_gm_protect_read_receipt_column.sql`
+  - `20261203191229_gm_restrict_membership_read_columns.sql`
+- Added privacy-aware message and batched conversation read-status RPCs. Both require an authenticated Messenger profile and conversation membership, and filter other members' read markers according to `gm_privacy_settings.read_receipts` (missing settings retain the current default of enabled).
+- Message-info, conversation details and inbox membership summaries now use the RPCs rather than directly selecting other members' `last_read_at` values.
+- Restricted authenticated clients from table-wide SELECT on `gm_conversation_members`; they retain SELECT only for `conversation_id`, `user_id` and `joined_at`. The existing ability to update `last_read_at` remains intact. This closes direct PostgREST reads of private read markers, not just the app's normal UI path.
+- Added read-only structural/security tests under `supabase/tests/` for RPC authorization, privacy filtering and column privileges.
+- All four migrations were applied to the connected Supabase project. Structural/privilege verification passed. Inventory remains 28 `gm_*` tables, 65 `gm_*` RLS policies and 2 existing Messenger buckets; no application rows, table definitions, storage objects or other apps' data were changed.
 
 ## Baseline limitations
 
