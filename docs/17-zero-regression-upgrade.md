@@ -78,6 +78,15 @@ Before implementing each feature:
 5. Add AI capabilities as optional, privacy-aware integrations; never send private content to an AI provider without clear user action and disclosure.
 6. Run the full web + Android regression matrix and publish a draft PR for review. No direct merge or production deployment.
 
+## First additive Supabase hardening change
+
+- Added `supabase/migrations/20261204120000_gm_privacy_aware_message_read_status.sql`.
+- The migration adds only the `public.gm_message_read_status(uuid)` RPC; it does not alter existing tables, rows, RLS policies, storage buckets, or scheduled jobs.
+- The RPC requires an authenticated Messenger profile and conversation membership, and filters other members' read markers according to their `gm_privacy_settings.read_receipts` value (missing settings retain the existing default of enabled).
+- The message-info API now calls this RPC instead of directly selecting every conversation member's `last_read_at` value.
+- Added a read-only structural/security check at `supabase/tests/gm_privacy_aware_message_read_status.sql`.
+- This migration has been committed to the feature branch only. It has **not** been applied to the shared live Supabase project. Apply only after a disposable/staging database verification or an explicitly reviewed production migration plan.
+
 ## Baseline limitations
 
 The GitHub repository API can inspect committed source, branches, migrations and workflow definitions, but cannot prove behavior against the user's live Supabase project, production secrets, real Android devices or real user accounts. Those checks must be run in the configured CI environment and on authorized test devices before release.
