@@ -412,7 +412,12 @@ export const api = {
     if(error)fail(error);
   },
   upload:(file:File,onProgress?:any,signal?:AbortSignal,conversationId?:string)=>uploadWithProgress(file,onProgress,signal,conversationId),
-  async sendMessage(id:string,body:string,extra?:any){return sendMessage(id,body,extra);},
+  async sendMessage(id:string,body:string,extra?:any){
+    const sb=await getSupabase(),me=await currentProfile();
+    const {error}=await sb.from('gm_conversation_user_state').upsert({conversation_id:id,user_id:me.id,hidden_at:null,updated_at:now()},{onConflict:'conversation_id,user_id'});
+    if(error)fail(error);
+    return sendMessage(id,body,extra);
+  },
   async react(id:string,emoji:string) {
     const sb=await getSupabase(),me=await currentProfile();
     const {error}=await sb.from('gm_message_reactions').upsert({message_id:id,user_id:me.id,emoji},{onConflict:'message_id,user_id'});
