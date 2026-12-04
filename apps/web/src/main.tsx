@@ -90,7 +90,7 @@ function App(){
     s.on('connect',()=>setError(''));s.on('connect_error',(e:any)=>setError(e.message||'Realtime connection failed'));
     s.on('presence:update',(d:any)=>d?.userId&&setPresence(p=>({...p,[d.userId]:!!d.online})));
     s.on('typing',(d:any)=>d?.userId!==user.id&&setTyping(!!d.typing));
-    s.on('message:new',(m:Message)=>{setMessages(p=>p.some(x=>x.id===m.id)?p:[...p,m].sort((a,b)=>+new Date(a.createdAt)-+new Date(b.createdAt)));setChats(p=>p.map(c=>c.id===m.conversationId?{...c,messages:[m,...(c.messages||[]).filter(x=>x.id!==m.id)].slice(0,1)}:c));});
+    s.on('message:new',(m:Message)=>{setMessages(p=>p.some(x=>x.id===m.id)?p:[...p,m].sort((a,b)=>+new Date(a.createdAt)-+new Date(b.createdAt)));setChats(p=>p.map(c=>c.id===m.conversationId?{...c,messages:[m,...(c.messages||[]).filter(x=>x.id!==m.id)].slice(0,1)}:c));api.conversations().then((d:any)=>setChats(Array.isArray(d)?d.map(normalizeChat):[])).catch(()=>{});});
     s.on('message:updated',(m:Message)=>setMessages(p=>p.map(x=>x.id===m.id?m:x)));
     s.on('message:deleted',(d:any)=>setMessages(p=>p.map(x=>x.id===d.id?{...x,body:'',deletedAt:d.deletedAt}:x)));
     s.on('inbox:message',()=>api.conversations().then((d:any)=>setChats(Array.isArray(d)?d.map(normalizeChat):[])).catch(()=>{}));
