@@ -75,7 +75,7 @@ export default function ProfileSheet({person,isSelf,online=false,onClose,onMessa
    <div className="gm-profile-content">
     <div className="gm-profile-hero">
      <div className="gm-profile-photo">{avatar?<img src={avatar} alt={details?.display_name||person.displayName}/>:<span>{(details?.display_name||person.displayName||'GM').slice(0,2).toUpperCase()}</span>}
-      {isSelf&&<label className="gm-photo-edit" title={busy?'Uploading profile photo':'Change profile photo'} aria-label="Change profile photo" style={{opacity:busy?.55:1,pointerEvents:busy?'none':'auto'}}><Camera size={16}/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value='';void uploadPhoto(file);}}/></label>}
+      {isSelf&&<label className="gm-photo-edit" title={busy?'Uploading profile photo':'Change profile photo'} aria-label="Change profile photo" style={{opacity:busy ? 0.55 : 1,pointerEvents:busy ? 'none' : 'auto'}}><Camera size={16}/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value='';void uploadPhoto(file);}}/></label>}
      </div>
      <div className="gm-profile-identity"><h1>{details?.display_name||person.displayName}</h1><p>@{person.username}</p>{!isSelf&&<span className={'gm-presence '+(online?'online':'')}>{online?'Online':'Global Messenger user'}</span>}</div>
      {!isSelf&&<div className="gm-profile-actions"><button onClick={()=>onMessage?.(person)}><MessageCircle/>Message</button><button onClick={()=>onCall?.('audio')}><Phone/>Call</button><button onClick={()=>onCall?.('video')}><Video/>Video</button></div>}
