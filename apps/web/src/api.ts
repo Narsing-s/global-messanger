@@ -101,14 +101,17 @@ async function listConversations() {
   if(error)fail(error);
   const ids=[...new Set((memberships||[]).map((x:any)=>x.conversation_id))];
   if(!ids.length)return [];
-  const [conversationResult,allMembersResult,prefsResult]=await Promise.all([
+  const [conversationResult,allMembersResult,prefsResult,stateResult]=await Promise.all([
     sb.from('gm_conversations').select('id,is_group,title,created_at,updated_at').in('id',ids).order('updated_at',{ascending:false}),
     sb.from('gm_conversation_members').select('conversation_id,user_id,joined_at').in('conversation_id',ids),
-    sb.from('gm_conversation_preferences').select('conversation_id,favorite,archived').eq('user_id',me.id)
+    sb.from('gm_conversation_preferences').select('conversation_id,favorite,archived').eq('user_id',me.id),
+    sb.from('gm_conversation_user_state').select('conversation_id,hidden_at,cleared_at').eq('user_id',me.id).in('conversation_id',ids)
   ]);
   if(conversationResult.error)fail(conversationResult.error);
   if(allMembersResult.error)fail(allMembersResult.error);
   if(prefsResult.error)fail(prefsResult.error);
+  if(stateResult.error)fail(stateResult.error);
+  const stateMap=new Map((stateResult.data||[]).map((x:any)=>[x.conversation_id,x]));
   const {data:readStatus,error:readStatusError}=await sb.rpc('gm_conversation_read_status',{target_conversations:ids});
   if(readStatusError)fail(readStatusError);
   const readByConversationAndUser=new Map((readStatus||[]).map((row:any)=>[row.conversation_id+'|'+row.user_id,row.last_read_at]));
@@ -130,8 +133,16 @@ async function listConversations() {
   const {data:recentMessages,error:recentError}=await sb.from('gm_messages').select('*').in('conversation_id',ids).order('created_at',{ascending:false}).limit(5000);
   if(recentError)fail(recentError);
   const latestByConversation=new Map<string,any>();
-  for(const message of recentMessages||[])if(!latestByConversation.has(message.conversation_id))latestByConversation.set(message.conversation_id,message);
-  return (conversationResult.data||[]).map((conversation:any)=>{
+  for(const message of recentMessages||[]){
+    const state:any=stateMap.get(message.conversation_id)||{};
+    if(state.cleared_at&&new Date(message.created_at).getTime()<=new Date(state.cleared_at).getTime())continue;
+    if(!latestByConversation.has(message.conversation_id))latestByConversation.set(message.conversation_id,message);
+  }
+  return (conversationResult.data||[]).filter((conversation:any)=>{
+    const state:any=stateMap.get(conversation.id)||{};
+    const latest=latestByConversation.get(conversation.id);
+    return !state.hidden_at||(latest&&new Date(latest.created_at).getTime()>new Date(state.hidden_at).getTime());
+  }).map((conversation:any)=>{
     const prefs:any=prefMap.get(conversation.id)||{};
     return {
       id:conversation.id,isGroup:conversation.is_group,title:conversation.title,
@@ -145,8 +156,12 @@ async function listConversations() {
   });
 }
 async function listMessages(conversationId:string,limit=100) {
-  const sb=await getSupabase();
-  const {data,error}=await sb.from('gm_messages').select('*').eq('conversation_id',conversationId).order('created_at',{ascending:true}).limit(limit);
+  const sb=await getSupabase(),me=await currentProfile();
+  const {data:state,error:stateError}=await sb.from('gm_conversation_user_state').select('cleared_at').eq('conversation_id',conversationId).eq('user_id',me.id).maybeSingle();
+  if(stateError)fail(stateError);
+  let query=sb.from('gm_messages').select('*').eq('conversation_id',conversationId);
+  if(state?.cleared_at)query=query.gt('created_at',state.cleared_at);
+  const {data,error}=await query.order('created_at',{ascending:true}).limit(limit);
   if(error)fail(error);
   const ids=[...new Set((data||[]).map((m:any)=>m.sender_id))];
   const messageIds=(data||[]).map((m:any)=>m.id);
@@ -176,7 +191,6 @@ async function listMessages(conversationId:string,limit=100) {
   if(reactionError)fail(reactionError);
   const reactionMap=new Map<string,any[]>();
   for(const row of reactionRows||[]){const list=reactionMap.get(row.message_id)||[];list.push(row);reactionMap.set(row.message_id,list);}
-  const me=await currentProfile();
   return (data||[]).map((m:any)=>{const grouped=new Map<string,any>();for(const row of reactionMap.get(m.id)||[]){const item=grouped.get(row.emoji)||{emoji:row.emoji,count:0,reactedByMe:false};item.count++;item.reactedByMe ||= row.user_id===me.id;grouped.set(row.emoji,item);}return messageShape({...m,metadata:{...(m.metadata||{}),...(attachmentMap.get(m.id)||{}),reactions:[...grouped.values()]}},byId.get(m.sender_id));});
 }
 async function sendMessage(conversationId:string,body:string,extra:any={}) {
@@ -360,6 +374,26 @@ export const api = {
     if(privacy?.read_receipts===false)return;
     const {error}=await sb.from('gm_conversation_members').update({last_read_at:now()}).eq('conversation_id',id).eq('user_id',me.id);
     if(error)fail(error);
+  },
+  async deleteChat(id:string) {
+    const sb=await getSupabase(),me=await currentProfile();
+    if(!id)throw new Error('Conversation is required.');
+    const {error}=await sb.from('gm_conversation_user_state').upsert({conversation_id:id,user_id:me.id,hidden_at:now(),updated_at:now()},{onConflict:'conversation_id,user_id'});
+    if(error)fail(error);
+    return {success:true};
+  },
+  async clearChat(id:string) {
+    const sb=await getSupabase(),me=await currentProfile();
+    if(!id)throw new Error('Conversation is required.');
+    const {error}=await sb.from('gm_conversation_user_state').upsert({conversation_id:id,user_id:me.id,cleared_at:now(),updated_at:now()},{onConflict:'conversation_id,user_id'});
+    if(error)fail(error);
+    return {success:true};
+  },
+  async restoreChat(id:string) {
+    const sb=await getSupabase(),me=await currentProfile();
+    const {error}=await sb.from('gm_conversation_user_state').upsert({conversation_id:id,user_id:me.id,hidden_at:null,updated_at:now()},{onConflict:'conversation_id,user_id'});
+    if(error)fail(error);
+    return {success:true};
   },
   async organization(id:string,data:any) {
     const sb=await getSupabase(),me=await currentProfile();
