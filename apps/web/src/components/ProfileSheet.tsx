@@ -41,10 +41,26 @@ export default function ProfileSheet({person,isSelf,online=false,onClose,onMessa
  }
  async function uploadPhoto(file?:File){
   if(!file)return;
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){setError('Choose a JPG, PNG or WebP image under 5 MB.');return;}
+  setError('');
+  if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)||file.size>5*1024*1024){
+   setError('Choose a JPG, PNG, WebP or GIF image under 5 MB.');return;
+  }
+  if(!isSelf){setError('Only your own profile photo can be changed.');return;}
   setBusy(true);
-  try{const uploaded=await api.upload(file);const sb=await getSupabase();const {error:e}=await sb.from('gm_profiles').update({avatar_url:uploaded.url}).eq('id',person.id);if(e)throw e;await refresh();}
-  catch(e:any){setError(e.message||'Photo upload failed.');}finally{setBusy(false);}
+  try{
+   // api.upload stores each avatar under a fresh, user-owned path in gm-avatars.
+   // Using a new object path on every upload avoids stale CDN/browser cache results.
+   const uploaded=await api.upload(file);
+   await api.updateProfile({avatar_url:uploaded.url});
+   const next={...(details||{}),id:person.id,username:person.username,
+    display_name:details?.display_name||person.displayName,avatar_url:uploaded.url};
+   setDetails(next);
+   onProfileUpdated?.({id:person.id,username:person.username,
+    displayName:next.display_name,avatarUrl:uploaded.url,lastSeenAt:next.last_seen_at||person.lastSeenAt});
+   setSaved(true);
+   window.setTimeout(()=>setSaved(false),1800);
+  }catch(e:any){setError(e.message||'Photo upload failed. Please try again.');}
+  finally{setBusy(false);}
  }
  async function updatePrivacy(patch:Record<string,unknown>){
   try{setPrivacy(await socialApi.updatePrivacy({...privacy,...patch}));}
@@ -59,7 +75,7 @@ export default function ProfileSheet({person,isSelf,online=false,onClose,onMessa
    <div className="gm-profile-content">
     <div className="gm-profile-hero">
      <div className="gm-profile-photo">{avatar?<img src={avatar} alt={details?.display_name||person.displayName}/>:<span>{(details?.display_name||person.displayName||'GM').slice(0,2).toUpperCase()}</span>}
-      {isSelf&&<label className="gm-photo-edit" title="Change profile photo"><Camera size={16}/><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>uploadPhoto(e.target.files?.[0])}/></label>}
+      {isSelf&&<label className="gm-photo-edit" title={busy?'Uploading profile photo':'Change profile photo'} aria-label="Change profile photo" style={{opacity:busy ? 0.55 : 1,pointerEvents:busy ? 'none' : 'auto'}}><Camera size={16}/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.currentTarget.value='';void uploadPhoto(file);}}/></label>}
      </div>
      <div className="gm-profile-identity"><h1>{details?.display_name||person.displayName}</h1><p>@{person.username}</p>{!isSelf&&<span className={'gm-presence '+(online?'online':'')}>{online?'Online':'Global Messenger user'}</span>}</div>
      {!isSelf&&<div className="gm-profile-actions"><button onClick={()=>onMessage?.(person)}><MessageCircle/>Message</button><button onClick={()=>onCall?.('audio')}><Phone/>Call</button><button onClick={()=>onCall?.('video')}><Video/>Video</button></div>}

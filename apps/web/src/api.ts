@@ -367,7 +367,7 @@ export const api = {
     if(!conversationId)throw new Error('The group could not be created. Please retry.');
     return loadConversation(conversationId);
   },
-  async updateProfile(patch:Record<string,unknown>){const sb=await getSupabase(),me=await currentProfile();const {error}=await sb.from('gm_profiles').update(patch).eq('id',me.id);if(error)fail(error);profileCache.delete(me.auth_user_id);},
+  async updateProfile(patch:Record<string,unknown>){const sb=await getSupabase(),me=await currentProfile();const {error}=await sb.from('gm_profiles').update(patch).eq('id',me.id);if(error)fail(error);profileCache.delete(me.auth_user_id);profileDetailsCache.delete(me.id);},
   async read(id:string) {
     const sb=await getSupabase(),me=await currentProfile();
     const {data:privacy}=await sb.from('gm_privacy_settings').select('read_receipts').eq('user_id',me.id).maybeSingle();
