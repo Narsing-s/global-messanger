@@ -52,3 +52,6 @@
 .gm-stories-empty b{font-size:12px;color:#596575}
 .gm-stories-empty span{font-size:10px;max-width:240px;line-height:1.5}
 @media(max-width:560px){.gm-stories-browser{width:calc(100vw - 18px);max-height:86vh;border-radius:16px}.gm-stories-browser-header{padding:14px}.gm-status-row{padding-left:15px;padding-right:15px}}
+
+/* Draft recovery status: quiet, readable and consistent on web + Capacitor. */
+.draft-hint{display:block;padding:3px 14px 0;color:#7b879c;font-size:11px;line-height:1.4}
