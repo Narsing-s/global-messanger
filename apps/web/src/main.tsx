@@ -8,6 +8,7 @@ import ProductCenter from './components/ProductCenter';
 import StoriesCenter from './components/StoriesCenter';
 import ProfileSheet from './components/ProfileSheet';
 import './features';
+import { readDraft, saveDraft } from './draft-store.js';
 import { LoadingState } from './LoadingState';
 import {
   Archive, Bell, Check, CheckCheck, ChevronLeft, CirclePlay, Copy, Heart, Mic, LogIn, LogOut,
@@ -80,8 +81,21 @@ function App(){
   const [editing,setEditing]=useState<Message|null>(null),[presence,setPresence]=useState<Record<string,boolean>>({});
   const [profilePerson,setProfilePerson]=useState<User|null>(null),[recording,setRecording]=useState(false);
   const fileRef=useRef<HTMLInputElement>(null),typingTimer=useRef<number | undefined>(undefined),recorderRef=useRef<MediaRecorder|null>(null),recordingChunks=useRef<Blob[]>([]);
+  const [draftReadyFor,setDraftReadyFor]=useState<string|null>(null);
 
-  useEffect(()=>{const t=localStorage.getItem('gm_token'),u=localStorage.getItem('gm_user');if(t&&u){try{setUser(JSON.parse(u));}catch{localStorage.clear()}}},[]);
+  useEffect(()=>{const t=localStorage.getItem('gm_token'),u=localStorage.getItem('gm_user');if(t&&u){try{setUser(JSON.parse(u));}catch{localStorage.removeItem('gm_token');localStorage.removeItem('gm_user')}}},[]);
+  // Keep unsent drafts per account and conversation in sessionStorage only.
+  // This avoids adding plaintext drafts to persistent localStorage or the database.
+  useEffect(()=>{
+    if(!user?.id||!active?.id){setDraftReadyFor(null);setText('');return;}
+    setDraftReadyFor(null);
+    setText(readDraft(user.id,active.id));
+    setDraftReadyFor(active.id);
+  },[user?.id,active?.id]);
+  useEffect(()=>{
+    if(!user?.id||!active?.id||editing||draftReadyFor!==active.id)return;
+    saveDraft(user.id,active.id,text);
+  },[text,active?.id,user?.id,editing,draftReadyFor]);
   useEffect(()=>{if(!user)return; let alive=true;
     api.conversations().then((d:any)=>alive&&setChats(Array.isArray(d)?d.map(normalizeChat):[])).catch(e=>setError(e.message));
     const s=createMessengerSocket(localStorage.getItem('gm_token')||'');
@@ -141,6 +155,7 @@ function App(){
       <div className="composer-area">{reply&&<div className="context">Replying to {reply.sender?.displayName||'message'}: {(reply.body||'Attachment').slice(0,90)}<button onClick={()=>setReply(null)}><X/></button></div>}{editing&&<div className="context">Editing message<button onClick={()=>{setEditing(null);setText('')}}><X/></button></div>}
         <div className="composer"><input ref={fileRef} hidden type="file" onChange={e=>e.target.files?.[0]&&sendFile(e.target.files[0])}/><button onClick={()=>fileRef.current?.click()} title="Attach file"><Paperclip/></button><button onClick={recording?stopVoice:startVoice} title={recording?'Stop voice message':'Record voice message'} className={recording?'recording':''}><Mic/></button><button onClick={()=>setEmoji(!emoji)}><Smile/></button><input value={text} onChange={e=>{setText(e.target.value);if(socket?.connected){socket.emit('typing',{conversationId:active.id,typing:!!e.target.value.trim()});window.clearTimeout(typingTimer.current);typingTimer.current=window.setTimeout(()=>socket.emit('typing',{conversationId:active.id,typing:false}),1000)}}} onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&send()} placeholder="Type a message…"/><button className="send" onClick={send}><Send/></button></div>
         {emoji&&<div className="emoji">{['😀','😂','😍','😊','😎','👍','❤️','🔥','🎉','👏','🙏','💯','✨','🚀','🤣','😮'].map(e=><button key={e} onClick={()=>{setText(t=>t+e);setEmoji(false)}}>{e}</button>)}</div>}
+        {text.trim()&&!editing&&<small className="draft-hint" role="status">Draft saved on this device for this conversation.</small>}
         {typing&&<small className="typing">Someone is typing…</small>}{error&&<div className="error inline">{error}<button onClick={()=>setError('')}><X/></button></div>}
       </div></>}
     </main>
