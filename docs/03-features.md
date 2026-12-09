@@ -10,6 +10,7 @@ Global Messenger is being developed as a full communication workspace rather tha
 | Chat Info | Contact/group information, media/files/links, starred/pinned items, chat controls | Foundation |
 | Message Tools | Reply, react, edit/delete, forward, copy, star/save, pin, message info, retry, multi-select | Foundation / expanding |
 | Conversation Organization | Favorites, pinned chats, archive, unread/group/personal filters, Saved Messages | Foundation |
+| Draft Recovery | Per-account/per-conversation draft restoration in the current browser/app session | Implemented (session-only) |
 | Media Center | Images, video, audio, voice messages, documents, galleries and transfer progress | Foundation |
 | Groups | Create/manage groups, members, admins, invite links, group messaging | Foundation |
 | Notification Center | Message, mention, group and call notification controls | Foundation |

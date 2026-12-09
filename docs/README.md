@@ -12,6 +12,7 @@ Global Messenger is a full-stack, real-time messaging platform for Web and Andro
 - **[🌍 Project Wiki](./WIKI.md)** — detailed product behavior, architecture, security, retention and operational guidance.
 - **[✨ Feature Matrix](./03-features.md)** — current product centers, feature scope, foundation status and roadmap.
 - **[⚡ Performance Release Gate](./15-performance-release-gate.md)** — P0 speed, offline, retry, realtime and production SLO requirements.
+- **[🛡️ Safe Upgrade Stage 1](./16-safe-upgrade-stage-1.md)** — session-only draft recovery, non-destructive startup handling and Android CI emulator reliability.
 - **[🧪 Testing & QA](./04-testing.md)** — browser, Android, two-user realtime, media, groups, calls, E2EE and release-gate testing.
 - **[🌍 Global-Market Blueprint](./14-global-market-blueprint.md)** — global product, privacy, scale and ecosystem roadmap.
 - **[🚀 Remaining Global Features](./15-remaining-global-features.md)** — implementation checklist for every remaining global-market capability.
